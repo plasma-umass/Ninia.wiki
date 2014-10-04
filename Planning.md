@@ -14,3 +14,5 @@ Next steps, not necessarily in order of priority:
 5. Get python code for testing
 
 I am working on 2 now, and can get to 3 after. Other suggestions?
+
+Also, of course this is very coarse. We need to break each point down into simpler tasks..
