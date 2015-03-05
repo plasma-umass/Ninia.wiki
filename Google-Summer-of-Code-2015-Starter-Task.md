@@ -5,3 +5,5 @@ Since Ninia is a brand new Python interpreter, it is still incomplete. Your task
 3. Fix that bug.
 4. Open up a pull request with the bug fix.
 5. Work with us until we merge your fix in.
+
+Refer to the main project's [README](https://github.com/plasma-umass/Ninia) for information on how to run Ninia, how to write tests, and how to run the test suite.
