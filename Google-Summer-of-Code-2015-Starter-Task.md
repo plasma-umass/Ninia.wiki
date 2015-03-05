@@ -11,6 +11,19 @@ Your task is to:
 
 Refer to the main project's [README](https://github.com/plasma-umass/Ninia) for information on how to run Ninia, how to write tests, and how to run the test suite.
 
-We recommend that you use [GitHub's Atom editor](https://atom.io) with the `atom-typescript` and AutoComplete Plus plugins installed. The editor will give you intelligent autocomplete suggestions based on TypeScript type annotations. In addition, you should review our [TypeScript Background Information](https://github.com/plasma-umass/doppio/wiki/TypeScript-Background-Information) to learn more about TypeScript, and how it differs from JavaScript.
+We recommend that you use [GitHub's Atom editor](https://atom.io) with the `atom-typescript` and AutoComplete Plus plugins installed. The editor will give you intelligent autocomplete suggestions based on TypeScript type annotations.
+
+## Background Information
+
+You should review our [TypeScript Background Information](https://github.com/plasma-umass/doppio/wiki/TypeScript-Background-Information) to learn more about TypeScript, and how it differs from JavaScript.
+
+You should read up on Python Bytecode on the web. Googling yields a number of useful resources:
+
+* [A blog post](http://akaptur.com/blog/2013/08/14/python-bytecode-fun-with-dis/)
+* [Another blog post](http://security.coverity.com/blog/2014/Nov/understanding-python-bytecode.html)
+
+Ninia's bytecode implementations are in `src/optable.ts`.
+
+## Questions?
 
 If you have any specific questions, feel free to [email our mailing list](https://groups.google.com/forum/?fromgroups#!forum/plasma-umass-gsoc) or drop into IRC at #plasma-umass@irc.freenode.net.
