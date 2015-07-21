@@ -38,15 +38,18 @@ Python objects are *strikingly* similar to JavaScript objects:
 
 I've broken the proposal into several sections below.
 
-### Basic Python Class Representation
+### Basic Python Class Representation: Atoms
 
 **Create a JavaScript constructor for each Python class. Prefix Python-visible properties with `$` to avoid collisions with special JS object properties.**
 
-Each Python class will have exactly one JavaScript constructor associated with it that generates a JavaScript object that contains all of the Python *class* properties.
+Each Python class will have exactly one JavaScript constructor associated with it that generates a JavaScript object that contains all of the Python *class* properties -- including properties inherited by object instances. We call these objects *atoms*, since they compose together.
 
 Example:
 
 ```{typescript}
+/**
+ * Atom for Py_Dict.
+ */
 class Py_Dict {
   // Note: This is *not* static.
   $__getitem__: new Py_SyncNativeMethod(function(t: Thread, f: Py_Frame, self: Py_Dict, args: IPy_Object[])): IPy_Object {
@@ -57,13 +60,13 @@ class Py_Dict {
 
 Note that we will *not* use TypeScript inheritance to inherit from Python classes! `Py_Dict` will be mixed into other class' prototype chains. This is a necessity due to Python multiple inheritance (see below).
 
-Due to the way the CPython bytecode works, We know all of the *initial* properties of program-created classes when they are first constructed, allowing us to do this. Should the properties change post-initialization... see a later section for details.
+Due to the way the CPython bytecode works, we know all of the *initial* properties of program-created classes when they are first constructed, allowing us to create atom constructors on-the-fly. Should the properties change post-initialization... see a later section for details.
 
 ### Python Class Inheritance
 
 **Use the linearization of the class's type hierarchy as the prototype chain.**
 
-Due to Python supporting multiple inheritance, we need to be able to have multiple versions of a class prototype for different prototype chains. When we encounter a new subclass, we will use the constructor mentioned above to generate a new JavaScript object with the appropriate class properties, and slam it into an appropriate prototype chain.
+Due to Python supporting multiple inheritance, we need to be able to have multiple versions of a class prototype for different prototype chains. When we encounter a new subclass, we will use the constructor mentioned above to generate a new class *atom* object with the appropriate class properties, and slam it into an appropriate prototype chain.
 
 Thus, given that `Py_Dict` is a subclass of `Object`, we would construct a `Py_Dict` object prototype as follows:
 
@@ -104,11 +107,22 @@ Py_Dict_Type.prototype = new Py_Dict();
 var Type_Py_Dict = new Py_Dict_Type();
 ```
 
+**Note for pedantic readers**: In actuality, the `__mro__` property is a `getset_descriptor` on `Py_Type`, so we would likely not implement it this way. Instead, we would create a private `__mro__` property, and have `$__mro__`, defined on `Py_Type`, return it.
+
 ### Bound Methods
 
 To support Python's bound methods, all class methods will be implemented as Python *properties* that return a bound method when accessed through an object. CPython does the same thing.
 
 While this sounds expensive (as binding the method occurs every time a method property is accessed on an object), PyPy's bytecode compiler, which emits CPython 2.7 bytecode, has an option to emit a [new bytecode instruction that removes this overhead](http://pypy.readthedocs.org/en/latest/interpreter-optimizations.html#special-bytecodes). CPython lacks this optimization, and creates a newly bound method each time the property is accessed.
+
+Example:
+
+```{python}
+>>>> object.__dict__['__str__']
+<function __str__ at 0x0000000101480bc8>
+>>>> object.__dict__['__str__'].__get__(object)
+<bound method type.__str__ of <type 'object'>>
+```
 
 ### Special `__dict__` property
 
@@ -122,10 +136,12 @@ Unfortunately, Python programs can *change* and *add* properties to classes post
 
 Thankfully (or weirdly?), Python classes track their subclasses via the `__subclasses__` property. **We can simply apply the change across all unique class objects.** I assume that this is an *uncommon* operation, making the performance tradeoff acceptable.
 
+While CPython does this via a weak reference, we cannot support these via JavaScript. Thus, in Ninia, subclasses will never be garbage collected (since they inherit from `object`, and will thus be in `object.__subclasses__`). We assume that most programs do not dynamically create many class instances.
+
 ### Overriding `mro()`
 
 Python programs can override the special `mro()` method to change the linearization of the inheritance hierarchy, [but only during particular moments](http://stackoverflow.com/questions/20822850/change-python-mro-at-runtime).
 
 **This is a *highly unlikely and uncommon scenario*, but we can actually support it in all modern browsers using `Object.setPrototypeOf()`, or a polyfill of that method, to rearrange the prototypes of all dependent classes during runtime.** JavaScript engines *hate* this function, as it deoptimizes any code that these objects touch, but that's what you get for using so much dynamism.
 
-This approach *does not work* in versions of IE prior to 11. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
+This approach *can not work* in versions of IE prior to 11. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
