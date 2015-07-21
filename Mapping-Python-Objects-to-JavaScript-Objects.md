@@ -1,3 +1,13 @@
+Our goal is to map Python objects to JavaScript such that:
+
+* Python objects are represented compactly by the JavaScript engine.
+  * e.g. Python classes map to JavaScript hidden classes
+* Python objects retain all of the semantics of regular Python objects within the interpreter.
+  * Of course, to "native" JavaScript code, the objects *may* look / operate a little funny.
+* The objects operate in ECMAScript 3.
+  * e.g. they do not use JavaScript getters/setters or other ECMAScript 5/6 features.
+  * These features, while powerful, are slower than basic ECMAScript 3 features.
+
 ## Overview: Python and JavaScript Objects
 
 Let's review how Python and JavaScript objects function.
