@@ -8,6 +8,8 @@ Our goal is to map Python objects to JavaScript such that:
   * e.g. they do not use JavaScript getters/setters or other ECMAScript 5/6 features.
   * These features, while powerful, are slower than basic ECMAScript 3 features.
 
+In this proposal, I discuss *new-style* objects, but *old-style* objects can be handled in much the same manner.
+
 ## Overview: Python and JavaScript Objects
 
 Let's review how Python and JavaScript objects function.
