@@ -1,0 +1,123 @@
+# Proposal: Representation of Generic Python Objects
+
+## Overview: Python and JavaScript Objects
+
+Let's review how Python and JavaScript objects function.
+
+### Python Objects
+
+* Python objects are, essentially, Python dictionaries with string keys.
+  * **Note**: CPython lets you use non-string keys in an object's dictionary, but PyPy *forbids* it.
+* Most Python objects are *literally* dictionaries. The `__dict__` property on an object contains a dictionary with all of the properties on the Python object.
+  * A property `foo` can be altered on `obj` with `foo.obj = 3` and `foo.__dict__['obj'] = 3`
+  * Not all are dictionaries; most builtin types and classes that use `__slots__` lack a `__dict__` property.
+* Only string keys in the dictionary are used as object properties.
+* Python objects inherit *all* of the properties from their corresponding type objects.
+* Python objects support multiple inheritance, but method resolution is [linearized](https://www.python.org/download/releases/2.3/mro/).
+  * Attributes are all affixed to the instance object, so it's not possible for an object `foo` to have two values for the attribute `bar`.
+  * Constructors must be explicitly chained, otherwise only one is called.
+
+### Comparison with JavaScript Objects
+
+Python objects are *strikingly* similar to JavaScript objects:
+
+* JavaScript objects are, essentially, dictionaries with string keys.
+  * Although JS objects have a few reserved properties with special semantics, e.g. `__proto__`.
+  * Non-string keys, e.g. numbers, are implicitly converted into string form.
+* JavaScript objects use prototype-based inheritance, where objects inherit all of the properties from a *prototype* object. Prototypes can be chained together for arbitrarily long inheritance chains.
+
+## Proposal
+
+I've broken the proposal into several sections below.
+
+### Basic Python Class Representation
+
+**Create a JavaScript constructor for each Python class. Prefix Python-visible properties with `$` to avoid collisions with special JS object properties.**
+
+Each Python class will have exactly one JavaScript constructor associated with it that generates a JavaScript object that contains all of the Python *class* properties.
+
+Example:
+
+```{typescript}
+class Py_Dict {
+  // Note: This is *not* static.
+  $__getitem__: new Py_SyncNativeMethod(function(t: Thread, f: Py_Frame, self: Py_Dict, args: IPy_Object[])): IPy_Object {
+    // etc
+  });
+}
+```
+
+Note that we will *not* use TypeScript inheritance to inherit from Python classes! `Py_Dict` will be mixed into other class' prototype chains. This is a necessity due to Python multiple inheritance (see below).
+
+Due to the way the CPython bytecode works, We know all of the *initial* properties of program-created classes when they are first constructed, allowing us to do this. Should the properties change post-initialization... see a later section for details.
+
+### Python Class Inheritance
+
+**Use the linearization of the class's type hierarchy as the prototype chain.**
+
+Due to Python supporting multiple inheritance, we need to be able to have multiple versions of a class prototype for different prototype chains. When we encounter a new subclass, we will use the constructor mentioned above to generate a new JavaScript object with the appropriate class properties, and slam it into an appropriate prototype chain.
+
+Thus, given that `Py_Dict` is a subclass of `Object`, we would construct a `Py_Dict` object prototype as follows:
+
+```{javascript}
+// Py_Dict inherits from object; temporarily set the prototype of the class constructor function to object.
+Py_Dict.prototype = new Py_Object();
+
+function Py_Dict_Instance() {
+  // Constructor for an *instance* of Py_Dict
+}
+// Now each instance of Py_Dict has the prototype chain:
+// Py_Dict -- Object
+Py_Dict_Instance.prototype = new Py_Dict();
+``` 
+
+Note that common prototype chains can be recycled, so long as they appear at the end of a subclass's prototype chain.
+
+**The `type` object for a class is merely the class object with `type` on the prototype, and a few special properties.**
+
+Every class in Python has a corresponding `type` object (if it's a new-style class). These `type` objects inherit from `type`, which inherits from `object`.
+
+We can construct this object like so:
+
+```{javascript}
+Py_Type.prototype = new Py_Object();
+Py_Dict.prototype = new Py_Type();
+
+function Py_Dict_Type() {
+  // Special type object property: Tuple that contains the linearization of the inheritance hierarchy.
+  this.$__mro__ = new Py_Tuple_Instance();
+  this.$__mro__.append(this, Type_Py_Type, Type_Py_Object);
+  // Constructor function. Py_Type objects are callable
+  this.$__call__ = // etc.
+}
+Py_Dict_Type.prototype = new Py_Dict();
+
+// We'll keep these type objects around as singletons.
+var Type_Py_Dict = new Py_Dict_Type();
+```
+
+### Bound Methods
+
+To support Python's bound methods, all class methods will be implemented as Python *properties* that return a bound method when accessed through an object. CPython does the same thing.
+
+While this sounds expensive (as binding the method occurs every time a method property is accessed on an object), PyPy's bytecode compiler, which emits CPython 2.7 bytecode, has an option to emit a [new bytecode instruction that removes this overhead](http://pypy.readthedocs.org/en/latest/interpreter-optimizations.html#special-bytecodes). CPython lacks this optimization, and creates a newly bound method each time the property is accessed.
+
+### Special `__dict__` property
+
+By default, Python objects have a `__dict__` property that lets programs access object properties as a Python dictionary. **We can support `__dict__` by making a `Py_Dict` class that encapsulates the JavaScript object corresponding to a Python object and presents it as a dictionary.** For example, `dict.get('foo')` would return `obj_instance['$foo']`, so long as `obj_instance.hasOwnProperty('$foo')` (since `__dict__` does not contain any inherited properties, unless you're a builtin type).
+
+Like generic Python dictionaries, these allow arbitrary keys. However, other implementations, like PyPy, restrict the keys to be *strings only*, which seems like a reasonable restriction.
+
+### Changing Class Properties
+
+Unfortunately, Python programs can *change* and *add* properties to classes post-initialization. This poses a problem, as we have *multiple versions* of the class object in memory: at most one for every subclass.
+
+Thankfully (or weirdly?), Python classes track their subclasses via the `__subclasses__` property. **We can simply apply the change across all unique class objects.** I assume that this is an *uncommon* operation, making the performance tradeoff acceptable.
+
+### Overriding `mro()`
+
+Python programs can override the special `mro()` method to change the linearization of the inheritance hierarchy, [but only during particular moments](http://stackoverflow.com/questions/20822850/change-python-mro-at-runtime).
+
+**This is a *highly unlikely and uncommon scenario*, but we can actually support it in all modern browsers using `Object.setPrototypeOf()`, or a polyfill of that method, to rearrange the prototypes of all dependent classes during runtime.** JavaScript engines *hate* this function, as it deoptimizes any code that these objects touch, but that's what you get for using so much dynamism.
+
+This approach *does not work* in versions of IE prior to 11. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
