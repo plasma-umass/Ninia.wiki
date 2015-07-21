@@ -1,5 +1,3 @@
-# Proposal: Representation of Generic Python Objects
-
 ## Overview: Python and JavaScript Objects
 
 Let's review how Python and JavaScript objects function.
