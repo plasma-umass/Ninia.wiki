@@ -32,7 +32,7 @@ Python objects are *strikingly* similar to JavaScript objects:
 * JavaScript objects are, essentially, dictionaries with string keys.
   * Although JS objects have a few reserved properties with special semantics, e.g. `__proto__`.
   * Non-string keys, e.g. numbers, are implicitly converted into string form.
-* JavaScript objects use prototype-based inheritance, where objects inherit all of the properties from a *prototype* object. Prototypes can be chained together for arbitrarily long inheritance chains.
+* JavaScript objects use prototype-based inheritance, where objects inherit all of the properties from a *prototype* object. Prototypes can be chained together for arbitrarily long inheritance chains. Like in Python, constructors must be explicitly chained.
 
 ## Proposal
 
