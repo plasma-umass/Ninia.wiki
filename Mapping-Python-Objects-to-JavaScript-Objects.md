@@ -128,7 +128,7 @@ Example:
 
 ### Special `__dict__` property
 
-By default, Python objects have a `__dict__` property that lets programs access object properties as a Python dictionary. **We can support `__dict__` by making a `Py_Dict` class that encapsulates the JavaScript object corresponding to a Python object and presents it as a dictionary.** For example, `dict.get('foo')` would return `obj_instance['$foo']`, so long as `obj_instance.hasOwnProperty('$foo')` (since `__dict__` does not contain any inherited properties, unless you're a builtin type).
+By default, Python objects have a `__dict__` property that lets programs access object properties as a Python dictionary. **We can support `__dict__` by making a `Py_Dict` class that encapsulates the JavaScript object corresponding to a Python object and presents it as a dictionary.** For example, `dict.get('foo')` would return `obj_instance['$foo']`, so long as `obj_instance.hasOwnProperty('$foo')` (since `__dict__` does not contain any inherited properties, unless it is a builtin type).
 
 Like generic Python dictionaries, these allow arbitrary keys. However, other implementations, like PyPy, restrict the keys to be *strings only*, which seems like a reasonable restriction.
 
@@ -140,10 +140,12 @@ Thankfully (or weirdly?), Python classes track their subclasses via the `__subcl
 
 While CPython does this via a weak reference, we cannot support these via JavaScript. Thus, in Ninia, subclasses will never be garbage collected (since they inherit from `object`, and will thus be in `object.__subclasses__`). We assume that most programs do not dynamically create many class instances.
 
+In addition, to keep the properties on newly constructed atoms for the same class in sync, all atoms will inherit their concrete property values from the first atom object constructed for the class. Thus, if the program adds new properties or modifies existing ones, the new values will be reflected in subsequent atoms. 
+
 ### Overriding `mro()`
 
 Python programs can override the special `mro()` method to change the linearization of the inheritance hierarchy, [but only during particular moments](http://stackoverflow.com/questions/20822850/change-python-mro-at-runtime).
 
 **This is a *highly unlikely and uncommon scenario*, but we can actually support it in all modern browsers using `Object.setPrototypeOf()`, or a polyfill of that method, to rearrange the prototypes of all dependent classes during runtime.** JavaScript engines *hate* this function, as it deoptimizes any code that these objects touch, but that's what you get for using so much dynamism.
 
-This approach *can not work* in versions of IE prior to 11. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
+This approach *can not work* in versions of IE prior to 11, which lacks any way to manipulate the prototype hierarchy. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
