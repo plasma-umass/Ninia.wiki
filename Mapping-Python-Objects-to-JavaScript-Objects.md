@@ -150,3 +150,11 @@ Python programs can override the special `mro()` method to change the linearizat
 **This is a *highly unlikely and uncommon scenario*, but we can actually support it in all modern browsers using `Object.setPrototypeOf()`, or a polyfill of that method, to rearrange the prototypes of all dependent classes during runtime.** JavaScript engines *hate* this function, as it deoptimizes any code that these objects touch, but that's what you get for using so much dynamism.
 
 This approach *can not work* in versions of IE prior to 11, which lacks any way to manipulate the prototype hierarchy. If the `mro()` change does not add additional classes to the inheritance hierarchy, then we can simply, and terribly, mangle every object in each prototype chain to make `Foo`s into `Bar`s in those browsers.
+
+### F.A.Q.
+
+These are questions I tend to ask myself when I'm hacking late at night and my brain's not fully functional. :)
+
+**Why do our object instances inherit from *Atom* objects and not the *Type* object for a class?** For example, `PyString.prototype = new PyStringAtom()`, not `PyStringType`.
+
+In Python, type objects contain fields and methods inherited from the `type` class that are distinct from those inherited by object instances. For example, `object.__mro__` is a function, whereas `object().__mro__` is not.
