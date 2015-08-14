@@ -50,11 +50,11 @@ Example:
 
 ```{typescript}
 /**
- * Atom for Py_Dict.
+ * Atom for PyDict.
  */
-class Py_Dict {
+class PyDictAtom {
   // Note: This is *not* static.
-  $__getitem__: new Py_SyncNativeMethod(function(t: Thread, f: Py_Frame, self: Py_Dict, args: IPy_Object[])): IPy_Object {
+  $__getitem__: new PySyncNativeMethod(function(t: Thread, f: PyFrame, self: PyDict, args: IPyObject[])): IPyObject {
     // etc
   });
 }
@@ -70,18 +70,19 @@ Due to the way the CPython bytecode works, we know all of the *initial* properti
 
 Due to Python supporting multiple inheritance, we need to be able to have multiple versions of a class prototype for different prototype chains. When we encounter a new subclass, we will use the constructor mentioned above to generate a new class *atom* object with the appropriate class properties, and slam it into an appropriate prototype chain.
 
-Thus, given that `Py_Dict` is a subclass of `Object`, we would construct a `Py_Dict` object prototype as follows:
+Thus, given that `PyDict` is a subclass of `Object`, we would construct a `PyDict` object prototype as follows:
 
 ```{javascript}
-// Py_Dict inherits from object; temporarily set the prototype of the class constructor function to object.
-Py_Dict.prototype = new Py_Object();
+// PyDict inherits from object; temporarily set the prototype of the class constructor function to object.
+PyDictAtom.prototype = new PyObjectAtom();
 
-function Py_Dict_Instance() {
+function PyDict() {
   // Constructor for an *instance* of Py_Dict
+  // Assign field values here.
 }
-// Now each instance of Py_Dict has the prototype chain:
-// Py_Dict -- Object
-Py_Dict_Instance.prototype = new Py_Dict();
+// Now each instance of PyDict has the prototype chain:
+// PyDict -- Object
+PyDict.prototype = new PyDictAtom();
 ``` 
 
 Note that common prototype chains can be recycled, so long as they appear at the end of a subclass's prototype chain.
@@ -93,20 +94,20 @@ Every class in Python has a corresponding `type` object (if it's a new-style cla
 We can construct this object like so:
 
 ```{javascript}
-Py_Type.prototype = new Py_Object();
-Py_Dict.prototype = new Py_Type();
+PyTypeAtom.prototype = new PyObjectAtom();
+PyDictAtom.prototype = new PyTypeAtom();
 
-function Py_Dict_Type() {
+function PyDictType() {
   // Special type object property: Tuple that contains the linearization of the inheritance hierarchy.
-  this.$__mro__ = new Py_Tuple_Instance();
+  this.$__mro__ = new PyTuple();
   this.$__mro__.append(this, Type_Py_Type, Type_Py_Object);
   // Constructor function. Py_Type objects are callable
   this.$__call__ = // etc.
 }
-Py_Dict_Type.prototype = new Py_Dict();
+PyDictType.prototype = new PyDictAtom();
 
 // We'll keep these type objects around as singletons.
-var Type_Py_Dict = new Py_Dict_Type();
+var TypePyDict = new PyDictType();
 ```
 
 **Note for pedantic readers**: In actuality, the `__mro__` property is a `getset_descriptor` on `Py_Type`, so we would likely not implement it this way. Instead, we would create a private `__mro__` property, and have `$__mro__`, defined on `Py_Type`, return it.
